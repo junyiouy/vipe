@@ -158,8 +158,10 @@ class AdaptiveDepthProcessor(StreamProcessor):
     ):
         super().__init__()
         self.slam_output = slam_output
+        self.view_idx = view_idx
         self.infill_target_pose = self.slam_output.get_view_trajectory(view_idx)
-        assert view_idx == 0, "Adaptive depth processor only supports view_idx=0"
+        # Remove view_idx=0 restriction for multiview support
+        # assert view_idx == 0, "Adaptive depth processor only supports view_idx=0"
         assert not share_depth_model, "Adaptive depth processor does not support shared depth model"
         self.require_cache = True
         self.model = model
@@ -229,7 +231,7 @@ class AdaptiveDepthProcessor(StreamProcessor):
                         continue
                     depth_infilled = self.slam_output.slam_map.project_map(
                         test_frame_idx,
-                        0,
+                        self.view_idx,
                         frame.size(),
                         unpack_optional(frame.intrinsics),
                         self.infill_target_pose[test_frame_idx],
@@ -247,11 +249,11 @@ class AdaptiveDepthProcessor(StreamProcessor):
                 prompt_result = self.depth_model.estimate(
                     DepthEstimationInput(rgb=frame.rgb.float().cuda(), focal_length=focal_length)
                 ).metric_depth
-                frame.information = f"uv={min_uv_score:.2f}(Metric)"
+                frame.information = f"uv={min_uv_score:.2f}(Metric,view={self.view_idx})"
             else:
                 depth_map = self.slam_output.slam_map.project_map(
                     frame_idx,
-                    0,
+                    self.view_idx,
                     frame.size(),
                     unpack_optional(frame.intrinsics),
                     self.infill_target_pose[frame_idx],
@@ -266,7 +268,7 @@ class AdaptiveDepthProcessor(StreamProcessor):
                         prompt_metric_depth=depth_map,
                     )
                 ).metric_depth
-                frame.information = f"uv={min_uv_score:.2f}(SLAM)"
+                frame.information = f"uv={min_uv_score:.2f}(SLAM,view={self.view_idx})"
 
             if video_depth_result is not None:
                 video_depth_inv_depth = video_depth_result[frame_idx]

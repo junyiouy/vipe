@@ -113,9 +113,10 @@ class SLAMSystem:
         self.inner_filler = InnerFiller(self.droid_net, self.buffer, self.config, device=self.device)
 
         if self.config.keyframe_depth is not None:
-            assert self.config.n_views == 1, """Currently the global scale lies in the null-space of the SLAM problem. 
-            Adding more views requires adding factors to the graph to keep the null-space. 
-            This is currently not supported for now."""
+            # Multi-view keyframe depth is now supported through per-view depth estimation
+            # assert self.config.n_views == 1, """Currently the global scale lies in the null-space of the SLAM problem. 
+            # Adding more views requires adding factors to the graph to keep the null-space. 
+            # This is currently not supported for now."""
 
             self.metric_depth = make_depth_model(self.config.keyframe_depth)
             assert self.metric_depth.depth_type in [

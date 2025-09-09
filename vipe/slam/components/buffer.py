@@ -245,25 +245,27 @@ class GraphBuffer:
             # If we can update in an easier way, do it.
             if depth_model.depth_type == DepthType.METRIC_DEPTH:
                 # Depth is already estimated and we can simply do the scaling
-                self.disps_sens[: self.n_frames] *= (
-                    self.last_depth_intrinsics[0][0].item() / self.intrinsics[0][0].item()
-                )
+                for view_idx in range(self.n_views):
+                    self.disps_sens[: self.n_frames, view_idx] *= (
+                        self.last_depth_intrinsics[view_idx][0].item() / self.intrinsics[view_idx][0].item()
+                    )
                 return
 
             frames_to_update = pbar(range(self.n_frames), desc="Update depth")
 
-        assert self.n_views == 1
+        # assert self.n_views == 1
 
         for frame_idx in frames_to_update:
-            focal_length = self.intrinsics[0][0].item()
-            depth_input = DepthEstimationInput(
-                rgb=self.images[frame_idx].moveaxis(1, -1).float(),
-                focal_length=focal_length,
-            )
-            disp_sens = depth_model.estimate(depth_input).metric_depth
-            disp_sens = disp_sens[:, 3::8, 3::8]
-            disp_sens = torch.where(disp_sens > 0, disp_sens.reciprocal(), disp_sens)
-            self.disps_sens[frame_idx] = disp_sens
+            for view_idx in range(self.n_views):
+                focal_length = self.intrinsics[view_idx][0].item()
+                depth_input = DepthEstimationInput(
+                    rgb=self.images[frame_idx, view_idx].moveaxis(0, -1).float(),
+                    focal_length=focal_length,
+                )
+                disp_sens = depth_model.estimate(depth_input).metric_depth
+                disp_sens = disp_sens[3::8, 3::8]
+                disp_sens = torch.where(disp_sens > 0, disp_sens.reciprocal(), disp_sens)
+                self.disps_sens[frame_idx, view_idx] = disp_sens
 
         self.last_depth_intrinsics = self.intrinsics.clone()
 
