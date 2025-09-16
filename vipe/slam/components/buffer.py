@@ -353,6 +353,9 @@ class GraphBuffer:
         di = pi * self.n_views + qi
         dj = pj * self.n_views + qj
 
+        # 同相机，不同时间帧 --> pose
+        # 同时间帧，不同相机 --> rig, pose
+
         return (
             pi.reshape(-1),
             qi.reshape(-1),
@@ -413,9 +416,9 @@ class GraphBuffer:
                 dense_disp_i_inds=di,
                 target=target,
                 weight=weight_dense_disp * weight,
-                intrinsics=None,
+                intrinsics=self.intrinsics if not optimize_intrinsics else None,
                 intrinsics_factor=8.0,
-                rig=None,
+                rig=SE3(self.rig) if not optimize_rig_rotation else None,
                 image_size=(self.height // 8, self.width // 8),
                 camera_type=self.camera_type,
             )
@@ -442,9 +445,9 @@ class GraphBuffer:
                     dense_disp_i_inds=di,
                     target=sparse_target,
                     weight=weight_tracks * sparse_weight,
-                    intrinsics=None,
+                    intrinsics=self.intrinsics if not optimize_intrinsics else None,
                     intrinsics_factor=8.0,
-                    rig=None,
+                    rig=SE3(self.rig) if not optimize_rig_rotation else None,
                     image_size=(self.height // 8, self.width // 8),
                     camera_type=self.camera_type,
                 )

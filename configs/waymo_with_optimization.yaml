@@ -1,0 +1,25 @@
+defaults:
+  - pipeline: default
+  - streams: custom_multiview_stream
+
+# 覆盖streams配置 - 启用优化模式
+streams:
+  base_path: ???
+  sensor_params_path: ???
+  frame_start: 0
+  frame_end: -1
+  frame_skip: 1
+  cached: true
+  base_camera_name: "FRONT"
+  use_json_intrinsics: false  # 使用GeoCalib估计内参（启用内参优化）
+  use_json_rig: false         # 启用rig优化
+
+# 覆盖pipeline配置 - 启用优化
+pipeline:
+  init:
+    intrinsics: "geocalib"      # 标识内参来自GeoCalib估计
+    use_json_intrinsics: false  # 传递给pipeline的配置
+
+  slam:
+    optimize_intrinsics: true   # 优化内参
+    optimize_rig_rotation: true # 优化rig

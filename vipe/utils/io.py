@@ -145,7 +145,7 @@ class ArtifactPath:
         return self.base_path / "vipe_aux_vis" / f"{self.artifact_name}_traj.mp4"
 
 
-def save_pose_artifacts(out_path: ArtifactPath, cached_final_stream: VideoStream, gt: bool = False) -> None:
+def save_pose_artifacts(out_path: ArtifactPath, cached_final_stream: VideoStream, gt: bool = False, slam_output=None, view_idx: int = 0) -> None:
     # Save OpenCV cam2world matrices as 4x4 matrix in npz file
     if gt:
         pose_list = cached_final_stream.get_gt_stream_attribute(FrameAttribute.POSE)
@@ -339,13 +339,13 @@ def read_instance_phrases(instance_phrase_path: Path) -> dict[int, str]:
     return instance_phrases
 
 
-def save_artifacts(out_path: ArtifactPath, cached_final_stream: VideoStream) -> None:
+def save_artifacts(out_path: ArtifactPath, cached_final_stream: VideoStream, slam_output=None, view_idx: int = 0) -> None:
     """
     Save each attribute independently.
     """
 
     # Save OpenCV cam2world matrices as 4x4 matrix in npz file
-    save_pose_artifacts(out_path, cached_final_stream)
+    save_pose_artifacts(out_path, cached_final_stream, slam_output=slam_output, view_idx=view_idx)
 
     # Save intrinsics as [fx, fy, cx, cy] in npz file
     save_intrinsics_artifacts(out_path, cached_final_stream)

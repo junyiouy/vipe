@@ -1,0 +1,21 @@
+# 使用自定义的多视角流，从JSON加载内参
+instance: vipe.streams.custom_multiview_stream.CustomMultiviewStreamList
+
+# 基础路径和传感器参数路径
+base_path: ???
+sensor_params_path: ???
+
+# 帧范围参数
+frame_start: 0
+frame_end: -1
+frame_skip: 1
+
+# 是否缓存
+cached: true
+
+# 基准相机名称
+base_camera_name: "FRONT"
+
+# 优化选项
+use_json_intrinsics: true  # 是否使用JSON中的内参（false时由GeoCalib估计）
+use_json_rig: true         # 是否使用JSON中的rig（false时将被优化）

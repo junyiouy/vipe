@@ -99,31 +99,37 @@ def write_images_txt(output_dir: Path, all_pose_data: List[Tuple[int, int, np.nd
 def write_points3d_txt_from_slam_maps(output_dir: Path, all_slam_maps: List[SLAMMap]):
     """Write points3D.txt from multiple SLAM maps."""
     points3d_file = output_dir / "points3D.txt"
-    
-    all_points = []
-    current_point_id = 1
 
+    # First pass: count total points
+    total_points = 0
     for slam_map in all_slam_maps:
-        for keyframe_idx, frame_idx in enumerate(slam_map.dense_disp_frame_inds):
-            xyz, rgb = slam_map.get_dense_disp_pcd(keyframe_idx)
-            xyz = xyz.cpu().numpy()
-            rgb = rgb.cpu().numpy()
+        for keyframe_idx in range(len(slam_map.dense_disp_frame_inds)):
+            xyz, _ = slam_map.get_dense_disp_pcd(keyframe_idx)
+            total_points += len(xyz)
 
-            for pts_xyz, pts_rgb in zip(xyz, rgb):
-                x, y, z = pts_xyz
-                r, g, b = (pts_rgb * 255).astype(np.uint8)
-                # For simplicity, we're not tracking image_id and point2d_idx here.
-                # This would require more complex logic to map back to original images.
-                all_points.append(f"{current_point_id} {x:.6f} {y:.6f} {z:.6f} {r} {g} {b} 0.0\n")
-                current_point_id += 1
-
+    # Second pass: write the file
     with open(points3d_file, "w") as f:
         f.write("# 3D point list with one line of data per point:\n")
         f.write("#   POINT3D_ID, X, Y, Z, R, G, B, ERROR, TRACK[] as (IMAGE_ID, POINT2D_IDX)\n")
-        f.write(f"# Number of points: {len(all_points)}\n")
-        f.writelines(all_points)
+        f.write(f"# Number of points: {total_points}\n")
 
-    logger.info(f"Written points3D.txt with {len(all_points)} points from {len(all_slam_maps)} SLAM maps.")
+        current_point_id = 1
+
+        for slam_map in all_slam_maps:
+            for keyframe_idx, frame_idx in enumerate(slam_map.dense_disp_frame_inds):
+                xyz, rgb = slam_map.get_dense_disp_pcd(keyframe_idx)
+                xyz = xyz.cpu().numpy()
+                rgb = rgb.cpu().numpy()
+
+                for pts_xyz, pts_rgb in zip(xyz, rgb):
+                    x, y, z = pts_xyz
+                    r, g, b = (pts_rgb * 255).astype(np.uint8)
+                    # Include TRACK[] information to match COLMAP format
+                    # Using frame_idx as image_id and current_point_id as point2d_idx for compatibility
+                    f.write(f"{current_point_id} {x:.6f} {y:.6f} {z:.6f} {r} {g} {b} 0.0 {frame_idx} {current_point_id} 0 0 0 0\n")
+                    current_point_id += 1
+
+    logger.info(f"Written points3D.txt with {total_points} points from {len(all_slam_maps)} SLAM maps.")
 
 
 def write_points3d_txt_from_depth_multiview(
@@ -204,10 +210,10 @@ def write_points3d_txt_from_depth_multiview(
 
                 for pts_rgb, pts_xyz in zip(rgb, pcd):
                     x, y, z = pts_xyz
-                    r, g, b = (pts_rgb * 255).astype(np.uint8)
-                    # For simplicity, we're not tracking image_id and point2d_idx here.
-                    # This would require more complex logic to map back to original images.
-                    all_points.append(f"{current_point_id} {x:.6f} {y:.6f} {z:.6f} {r} {g} {b} 0.0\n")
+                    r, g, b = (pts_rgb).astype(np.uint8)
+                    # Include TRACK[] information to match COLMAP format
+                    # Using frame_idx as image_id and current_point_id as point2d_idx for compatibility
+                    all_points.append(f"{current_point_id} {x:.6f} {y:.6f} {z:.6f} {r} {g} {b} 0.0 {frame_idx} {current_point_id} 0 0 0 0\n")
                     current_point_id += 1
 
     with open(points3d_file, "w") as f:

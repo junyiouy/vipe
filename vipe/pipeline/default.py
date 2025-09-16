@@ -59,12 +59,26 @@ class DefaultAnnotationPipeline(Pipeline):
 
         # The assertions make sure that the attributes are not estimated previously.
         # Otherwise it will be overwritten by the processors.
-        assert FrameAttribute.INTRINSICS not in video_stream.attributes()
-        assert FrameAttribute.CAMERA_TYPE not in video_stream.attributes()
+
+        # 智能决定是否使用GeoCalib：
+        # 1. 如果stream已有INTRINSICS且配置要求使用JSON intrinsics -> 跳过GeoCalib
+        # 2. 如果stream没有INTRINSICS或配置要求优化intrinsics -> 使用GeoCalib
+        use_geocalib = True
+        use_json_intrinsics = getattr(self.init_cfg, 'use_json_intrinsics', True)
+
+        if (FrameAttribute.INTRINSICS in video_stream.attributes() and
+            FrameAttribute.CAMERA_TYPE in video_stream.attributes() and
+            use_json_intrinsics):
+            # Stream已有内参且配置要使用JSON内参 -> 跳过GeoCalib
+            use_geocalib = False
+            print("✅ 检测到预设内参，跳过GeoCalib估计")
+
+        if use_geocalib:
+            init_processors.append(GeoCalibIntrinsicsProcessor(video_stream, camera_type=self.camera_type))
+            print("✅ 使用GeoCalib估计内参")
+
         assert FrameAttribute.METRIC_DEPTH not in video_stream.attributes()
         assert FrameAttribute.INSTANCE not in video_stream.attributes()
-
-        init_processors.append(GeoCalibIntrinsicsProcessor(video_stream, camera_type=self.camera_type))
         if self.init_cfg.instance is not None:
             init_processors.append(
                 TrackAnythingProcessor(
@@ -125,11 +139,11 @@ class DefaultAnnotationPipeline(Pipeline):
         ]
 
         # Dumping artifacts for all views in the streams
-        for output_stream, artifact_path in zip(output_streams, artifact_paths):
+        for view_idx, (output_stream, artifact_path) in enumerate(zip(output_streams, artifact_paths)):
             artifact_path.meta_info_path.parent.mkdir(exist_ok=True, parents=True)
             if self.out_cfg.save_artifacts:
                 logger.info(f"Saving artifacts to {artifact_path}")
-                io.save_artifacts(artifact_path, output_stream)
+                io.save_artifacts(artifact_path, output_stream, slam_output=slam_output, view_idx=view_idx)
                 with artifact_path.meta_info_path.open("wb") as f:
                     pickle.dump({"ba_residual": slam_output.ba_residual}, f)
 
